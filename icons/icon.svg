@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#3a2618"/><stop offset=".6" stop-color="#1f140c"/><stop offset="1" stop-color="#110a06"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8a6326"/><stop offset=".35" stop-color="#e6c37c"/><stop offset=".6" stop-color="#c99a48"/><stop offset="1" stop-color="#7a5520"/>
+    </linearGradient>
+    <linearGradient id="spineA" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a1812"/><stop offset=".45" stop-color="#4a2a1e"/><stop offset="1" stop-color="#22130d"/>
+    </linearGradient>
+    <linearGradient id="spineB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a1e24"/><stop offset=".45" stop-color="#7d2c32"/><stop offset="1" stop-color="#43161b"/>
+    </linearGradient>
+    <linearGradient id="shelf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b3b24"/><stop offset="1" stop-color="#2a1a0f"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffcf8a" stop-opacity=".16"/><stop offset="1" stop-color="#ffcf8a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- warm light from above -->
+  <ellipse cx="256" cy="150" rx="230" ry="170" fill="url(#glow)"/>
+  <!-- neighbouring spines, standing upright -->
+  <rect x="120" y="150" width="62" height="232" rx="5" fill="url(#spineA)"/>
+  <rect x="120" y="178" width="62" height="5" fill="url(#brass)" opacity=".7"/>
+  <rect x="120" y="350" width="62" height="5" fill="url(#brass)" opacity=".7"/>
+  <rect x="330" y="166" width="62" height="216" rx="5" fill="url(#spineA)"/>
+  <rect x="330" y="194" width="62" height="5" fill="url(#brass)" opacity=".7"/>
+  <rect x="330" y="350" width="62" height="5" fill="url(#brass)" opacity=".7"/>
+  <!-- the spine pulled out from the shelf: tilted toward the viewer -->
+  <g transform="rotate(-8 256 382)">
+    <rect x="204" y="108" width="104" height="274" rx="7" fill="url(#spineB)"/>
+    <rect x="204" y="108" width="104" height="274" rx="7" fill="none" stroke="#e6c37c" stroke-opacity=".35" stroke-width="3"/>
+    <rect x="204" y="128" width="104" height="6" fill="url(#brass)"/>
+    <rect x="204" y="356" width="104" height="6" fill="url(#brass)"/>
+    <!-- film strip: perforations either side of the frames -->
+    <rect x="214" y="164" width="84" height="164" rx="6" fill="url(#brass)"/>
+    <rect x="234" y="176" width="44" height="64" rx="3" fill="#5a1e24"/>
+    <rect x="234" y="252" width="44" height="64" rx="3" fill="#5a1e24"/>
+    <g fill="#5a1e24"><rect x="220" y="176" width="8" height="12" rx="2"/><rect x="220" y="202" width="8" height="12" rx="2"/><rect x="220" y="228" width="8" height="12" rx="2"/><rect x="220" y="254" width="8" height="12" rx="2"/><rect x="220" y="280" width="8" height="12" rx="2"/><rect x="220" y="306" width="8" height="12" rx="2"/><rect x="284" y="176" width="8" height="12" rx="2"/><rect x="284" y="202" width="8" height="12" rx="2"/><rect x="284" y="228" width="8" height="12" rx="2"/><rect x="284" y="254" width="8" height="12" rx="2"/><rect x="284" y="280" width="8" height="12" rx="2"/><rect x="284" y="306" width="8" height="12" rx="2"/></g>
+  </g>
+  <!-- shelf plank -->
+  <rect x="84" y="380" width="344" height="26" rx="4" fill="url(#shelf)"/>
+  <rect x="84" y="380" width="344" height="3" fill="#e6c37c" opacity=".35"/>
+</svg>

@@ -1,0 +1,6 @@
+/* Merriweather — Copyright 2020 The Merriweather Project Authors (https://github.com/EbenSorkin/Merriweather4), SIL Open Font License 1.1 (fonts/OFL.txt).
+   Subset: Latin + Turkish. Variable axes: wght 300–700, wdth 87–100, opsz 18–144. */
+@font-face{font-family:'Merriweather';font-style:normal;font-weight:300 700;font-stretch:87% 100%;font-display:block;
+  src:url(../fonts/merriweather.woff) format('woff')}
+@font-face{font-family:'Merriweather';font-style:italic;font-weight:300 700;font-stretch:87% 100%;font-display:block;
+  src:url(../fonts/merriweather-italic.woff) format('woff')}

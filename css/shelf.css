@@ -1,0 +1,130 @@
+/* Bookcases, shelves and the books on them. */
+/* ---------- Bookcase: the artwork with shelf boxes laid over its compartments ---------- */
+.strip{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:200px;transform-origin:0 0;z-index:1;
+  transition:transform .9s cubic-bezier(.45,.05,.25,1)}
+.strip.instant{transition:none}
+.case{position:relative;flex:none}
+.case-art{position:absolute;inset:0;pointer-events:none;user-select:none;
+  filter:drop-shadow(0 26px 40px rgba(0,0,0,.6))}
+.slice{position:absolute;background-image:var(--art);background-repeat:no-repeat}
+.bay{position:absolute}
+.bay::after{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;background:rgba(6,4,2,.62);opacity:0;transition:opacity .6s}
+.strip.zoomed .bay:not(.focus)::after{opacity:1}
+.strip.zoomed .bay:not(.focus){cursor:zoom-in}
+.strip:not(.zoomed) .bay{cursor:zoom-in}
+.strip:not(.zoomed) .bay .book{cursor:pointer}
+.spine-tag{position:fixed;left:0;top:0;z-index:30;pointer-events:none;white-space:nowrap;
+  padding:6px 13px 5px;border-radius:3px;background:linear-gradient(#efd493,#bb8f47 55%,#8d692e);color:#2f2210;
+  font:700 13.5px/1.1 var(--serif);letter-spacing:.01em;box-shadow:0 6px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.45);
+  opacity:0;transform:translate(-50%,-100%) translateY(6px);transition:opacity .16s,transform .2s cubic-bezier(.2,.7,.2,1)}
+.spine-tag.on{opacity:1;transform:translate(-50%,-100%)}
+.spine-tag span{font:500 12px var(--ui);opacity:.65;margin-left:8px}
+.spine-tag::after{content:"";position:absolute;left:calc(50% + var(--ax,0px));bottom:-5px;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:#8d692e;z-index:-1}
+.spine-tag.below{transform:translateX(-50%) translateY(-6px)}
+.spine-tag.below.on{transform:translateX(-50%)}
+.spine-tag.below::after{bottom:auto;top:-5px;background:#efd493}
+.back{position:fixed;top:64px;left:20px;z-index:12;opacity:0;pointer-events:none;transform:translateY(-6px);transition:opacity .3s,transform .3s}
+body.zoomed .back{opacity:1;pointer-events:auto;transform:none}
+.plate{position:absolute;transform:translate(-50%,-50%);padding:8px 22px 7px 26px;z-index:1;white-space:nowrap;
+  background:linear-gradient(#ecd08e,#b98d45 55%,#8b672d);color:#3a2a12;
+  font:700 17px/1 var(--serif);letter-spacing:.28em;border-radius:3px;
+  box-shadow:0 1px 2px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.45);border:none;cursor:pointer;transition:filter .2s,box-shadow .2s}
+.plate:hover{filter:brightness(1.12);box-shadow:0 0 14px rgba(255,210,140,.45),inset 0 1px 0 rgba(255,255,255,.45)}
+.plate:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.row{position:absolute}
+.ends,.bk{position:absolute;inset:0}
+.ends{z-index:1}.bk{z-index:2}
+.tidy{position:absolute;right:8px;top:9px;z-index:4;opacity:0;transition:opacity .2s,background .2s;
+  font:500 11px var(--ui);color:#e2cd9f;background:rgba(10,6,4,.55);border:1px solid rgba(216,180,106,.4);
+  border-radius:999px;padding:3px 10px;cursor:pointer}
+.row:hover .tidy,.tidy:focus-visible{opacity:1}
+.tidy:hover{background:rgba(216,180,106,.18)}
+body.carrying .tidy{display:none}
+
+/* ---------- Book on the shelf ---------- */
+.book{all:unset;position:absolute;bottom:0;display:block;cursor:pointer;
+  transition:left .34s cubic-bezier(.2,.7,.2,1),transform .35s cubic-bezier(.2,.7,.2,1)}
+body:not(.carrying) .book:not(.nohover):hover{transform:translateY(-5px)}
+.row:not(.has-books) .tidy{display:none}
+.book:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.lean{position:relative;transform-origin:50% 100%;transition:transform .5s cubic-bezier(.3,.7,.2,1);filter:brightness(var(--lit,1))}
+/* Shadow cast on the back panel (light from the picture lamp above, in front) and contact shadow on the board. */
+.lean::before{content:"";position:absolute;left:3px;right:-3px;top:7px;bottom:-1px;z-index:-1;border-radius:2px;
+  background:rgba(12,6,2,.6);filter:blur(5px);pointer-events:none}
+.book::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-2px;height:6px;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 35%,rgba(8,4,1,.75),transparent 70%)}
+.book.dragging::after,.book.dragging .lean::before{display:none}
+.book .spine{width:calc(var(--T)*1px);height:calc(var(--H)*1px)}
+.drag-layer{position:fixed;inset:0;z-index:45;pointer-events:none}
+.book.dragging{left:0;top:0;bottom:auto;transition:none;filter:drop-shadow(0 22px 22px rgba(0,0,0,.55))}
+.book.dragging .spine{box-shadow:none}
+body.carrying,body.carrying *{cursor:grabbing!important}
+.ghost{position:absolute;bottom:0;border:1.5px dashed rgba(216,180,106,.85);background:rgba(216,180,106,.08);
+  border-radius:2px;pointer-events:none;z-index:2}
+.ghost.bad{border-color:#d07a66;background:rgba(208,122,102,.12)}
+.ghost.bad::after{content:attr(data-label);position:absolute;left:50%;top:-24px;transform:translateX(-50%);
+  font:600 11px var(--ui);color:#f3b8a8;white-space:nowrap;text-shadow:0 1px 2px #000}
+
+.spine{--k:1;position:relative;overflow:hidden;background-color:var(--c);color:var(--ink);font-family:var(--serif);
+  -webkit-mask:var(--mat) 0 0/100% 100% no-repeat;mask:var(--mat) 0 0/100% 100% no-repeat}
+/* The cloth/leather artwork multiplied over the book colour, then gold and paper on top. */
+.sp-mat,.sp-foil{position:absolute;inset:0;pointer-events:none;background:var(--mat) 0 0/100% 100% no-repeat}
+.sp-mat{mix-blend-mode:multiply}
+.sp-foil{background-image:var(--foil)}
+.sp-title{position:absolute;left:50%;
+  top:calc(var(--k)*var(--tt)*1px);height:calc(var(--k)*var(--tl)*1px);width:calc(var(--k)*var(--tw)*1px);
+  transform:translateX(-50%) rotate(180deg);writing-mode:vertical-rl;text-orientation:sideways;text-align:center;align-content:center;
+  font-size:calc(var(--k)*var(--fs)*1px);letter-spacing:var(--ls);font-stretch:var(--fst,100%);line-height:1.08;font-weight:700;
+  white-space:nowrap;overflow-x:visible;overflow-y:clip; /* clip along the spine only, so accents above capitals (İ, Ü) are never cut */
+  text-shadow:0 calc(var(--k)*-.6px) 0 rgba(0,0,0,.6),0 calc(var(--k)*.6px) 0 rgba(255,240,200,.16)}
+/* Gold foil: a soft dark halo so thin strokes survive on dark cloth. */
+.ink-gold .sp-title,.ink-gold .sp-year{text-shadow:0 calc(var(--k)*-.6px) 0 rgba(0,0,0,.7),0 0 calc(var(--k)*1.5px) rgba(0,0,0,.35)}
+.sp-title.wrap{white-space:normal}
+.sp-title.upper{text-transform:uppercase}
+.sp-year{position:absolute;left:0;right:0;bottom:calc(var(--k)*var(--yb)*1px);text-align:center;
+  font-size:calc(var(--k)*8.5px);letter-spacing:0;font-weight:700;white-space:nowrap;font-stretch:90%}
+.tpl-label .sp-title{color:#2b2015;text-shadow:none}
+
+.bookend{position:absolute;bottom:0;width:7px;height:108px;transition:left .34s cubic-bezier(.2,.7,.2,1)}
+.be-plate{position:absolute;left:0;bottom:0;width:7px;height:108px;border-radius:3px 3px 0 0;
+  background:linear-gradient(90deg,#6f5122,#e6c47e 40%,#a67e3b 70%,#654a1e);box-shadow:3px 0 8px rgba(0,0,0,.5)}
+.be-base{position:absolute;bottom:0;width:30px;height:5px;background:linear-gradient(#e6c47e,#8a6630)}
+
+.banner{position:fixed;top:14px;left:50%;z-index:85;display:flex;align-items:center;gap:14px;
+  padding:9px 10px 9px 20px;border-radius:999px;background:rgba(18,12,8,.94);border:1px solid rgba(216,180,106,.38);
+  box-shadow:0 10px 30px rgba(0,0,0,.5);font:13px var(--ui);color:#cdbd9f;
+  transform:translateX(-50%) translateY(-140%);opacity:0;pointer-events:none;
+  transition:transform .4s cubic-bezier(.2,.7,.2,1),opacity .25s}
+.banner b{font:400 16.5px var(--serif);color:#f0e2c4}
+body.adding .banner{transform:translateX(-50%) translateY(0);opacity:1;pointer-events:auto}
+body.adding .corner.tr{opacity:0;pointer-events:none}
+.corner.tr{transition:opacity .25s}
+.tg.primary{border-color:rgba(216,180,106,.55);color:#f2e2bd}
+.shelf-hint{position:fixed;left:20px;bottom:14px;z-index:10;font:12px var(--ui);color:#8d7c63}
+
+
+/* Shelf "Arrange" menu. */
+.sort-menu{position:fixed;z-index:60;display:flex;flex-direction:column;min-width:200px;padding:6px;border-radius:8px;
+  background:rgba(18,12,8,.97);border:1px solid rgba(216,180,106,.35);box-shadow:0 14px 34px rgba(0,0,0,.6)}
+.sort-menu button{all:unset;cursor:pointer;padding:8px 12px;border-radius:5px;font:13px var(--ui);color:#e2d3b5}
+.sort-menu button:hover,.sort-menu button:focus-visible{background:rgba(216,180,106,.16);color:#f6e8c8}
+
+/* Spine marks: a silk ribbon for favourites, dots for rewatches. */
+.sp-ribbon{position:absolute;top:0;right:calc(var(--k)*2.5px);width:calc(var(--k)*3.6px);height:24%;
+  background:linear-gradient(90deg,#5e0d13,#b8343a 45%,#7a141b);box-shadow:calc(var(--k)*-.6px) 0 calc(var(--k)*1px) rgba(0,0,0,.45);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
+.sp-views{position:absolute;left:0;right:0;bottom:calc(var(--k)*(var(--yb) + 12)*1px);display:flex;justify-content:center;gap:calc(var(--k)*2px)}
+.sp-views i{width:calc(var(--k)*2.6px);height:calc(var(--k)*2.6px);border-radius:50%;background:var(--ink);opacity:.85;
+  box-shadow:0 calc(var(--k)*-.4px) 0 rgba(0,0,0,.5)}
+
+/* The year above the bookcase: quiet, in the type of the year transition, with a slow gold glint. */
+.case-year{position:absolute;left:0;right:0;bottom:calc(100% + 14px);text-align:center;pointer-events:none;white-space:nowrap;
+  font:300 50px/1 var(--serif);letter-spacing:.14em;padding-left:.14em;
+  background:linear-gradient(105deg,rgba(236,220,186,.55) 0 42%,rgba(255,240,205,.95) 49%,rgba(236,220,186,.55) 56% 100%);
+  background-size:260% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 6px 18px rgba(0,0,0,.6));
+  animation:yearGlint 16s cubic-bezier(.45,.05,.35,1) 1.2s infinite;transition:opacity .5s}
+@keyframes yearGlint{0%{background-position:100% 0}40%,100%{background-position:0 0}}   /* a slow ~6 s sweep, then a pause */
+.strip.zoomed .case-year{opacity:0}
+@media (prefers-reduced-motion: reduce){.case-year{animation:none}}
+body.reduced .case-year{animation:none}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film Rafı</title>
+<meta name="description" content="Kütüphane rafı görünümünde kişisel film günlüğü.">
+<meta name="theme-color" content="#1a110b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/merriweather.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/shelf.css">
+<link rel="stylesheet" href="css/detail.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/story.css">
+<link rel="stylesheet" href="css/watch.css">
+</head>
+<body>
+<div class="room"><div class="strip" id="strip"></div></div>
+<div class="nav l" id="navL"><button data-i18n-aria="nav.prev"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.5 2.75L5.5 8l5 5.25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span></span></div>
+<div class="nav r" id="navR"><button data-i18n-aria="nav.next"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 2.75l5 5.25-5 5.25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span></span></div>
+<div class="year-flash" id="yearFlash"></div>
+<div class="search" id="search">
+  <div class="sbox"><span class="sicon" aria-hidden="true">⌕</span><input id="sq" type="text" autocomplete="off" data-i18n-placeholder="find.placeholder" data-i18n-aria="find.aria"><span class="sc" id="sc"></span><button class="sx" id="sx" data-i18n-aria="find.clear" hidden>×</button></div>
+  <div class="sres" id="sres" role="listbox"></div>
+</div>
+<div class="edge-hint l" id="edgeL"><span></span></div>
+<div class="edge-hint r" id="edgeR"><span></span></div>
+<div class="drag-layer" id="dragLayer"></div>
+
+<div class="corner tl"><b data-i18n="app.title"></b><span data-i18n="toolbar.tagline"></span></div>
+<div class="corner tr">
+  <button class="tg primary" id="addBtn" data-i18n="toolbar.add" data-i18n-title="toolbar.addHint"></button>
+  <button class="tg" id="recsBtn" data-i18n="toolbar.recs" data-i18n-title="toolbar.recsHint"></button>
+  <button class="tg" id="summaryBtn" data-i18n="toolbar.summary"></button>
+  <button class="tg" id="settingsBtn" data-i18n="toolbar.settings"></button>
+  <button class="tg dev" id="tgSlow" aria-pressed="false" data-i18n="toolbar.slow" hidden></button>
+</div>
+<div class="banner" role="status">
+  <span><b data-i18n="place.title"></b>&nbsp; <span data-i18n="place.text"></span></span>
+  <button class="btn" id="autoBtn" data-i18n="place.auto"></button>
+  <button class="btn quiet" id="cancelAddBtn" data-i18n="common.cancel"></button>
+</div>
+<button class="tg back" id="backBtn" data-i18n="toolbar.back"></button>
+<div class="shelf-hint" id="shelfHint"></div>
+<div class="spine-tag" id="spineTag"></div>
+<div class="empty-hint" id="emptyHint" hidden><b data-i18n="empty.title"></b><span data-i18n="empty.text"></span></div>
+
+<button class="x" id="closeBtn" data-i18n-aria="common.close"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.75 3.75l8.5 8.5M12.25 3.75l-8.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="hint" data-i18n="hint.detail"></div>
+<div class="toast" id="toast"></div>
+<div class="save-badge" id="saveBadge" aria-live="polite"></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+/* Base: variables, page, the room around the bookcases. */
+:root{
+  --serif:'Merriweather',Georgia,serif;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --gold:#d8b46a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0806;color:#efe6d6;overflow:hidden;font-family:var(--ui)}
+
+/* ---------- Room ---------- */
+.room{position:fixed;inset:0;display:grid;place-items:center;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 40%,#2b1d13 0%,#150e09 55%,#070504 100%);}
+.room::before{content:"";position:absolute;inset:0;opacity:.35;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 1px,transparent 1px 6px)}
+.room::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.6) 100%)}
+
+
+/* Zoomed in, the bookcase fills the screen: shade the top and bottom edges so the toolbar stays readable. */
+body.zoomed::before,body.zoomed::after,body.tall::before,body.tall::after{content:"";position:fixed;left:0;right:0;z-index:9;pointer-events:none}
+body.zoomed::before,body.tall::before{top:0;height:96px;background:linear-gradient(rgba(8,5,3,.88),rgba(8,5,3,.55) 55%,transparent)}
+body.zoomed::after,body.tall::after{bottom:0;height:56px;background:linear-gradient(transparent,rgba(8,5,3,.8))}
