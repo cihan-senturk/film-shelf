@@ -36,7 +36,7 @@ export function applyStaticText(root = document){
   root.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
   root.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.setAttribute('placeholder', t(el.dataset.i18nPlaceholder)));
   root.querySelectorAll('[data-i18n-title]').forEach(el => el.setAttribute('title', t(el.dataset.i18nTitle)));
-  document.title = t('app.title');
+  document.title = t('app.pageTitle');      // also what search results show
 }
 
 /** Locale-aware formatting. Dates are stored as YYYY-MM-DD; noon avoids time-zone edge cases. */

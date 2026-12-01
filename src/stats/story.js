@@ -49,7 +49,7 @@ function cardStars(score){
   let h = '';
   for(let i = 0; i < 10; i++){                       // the same 10-star scale as the rating input
     const fill = Math.max(0, Math.min(1, score - i));
-    h += `<span class="st"><span style="width:${fill * 100}%"></span></span>`;
+    h += `<span class="yc-st"><span style="width:${fill * 100}%"></span></span>`;
   }
   return `<span class="yc-stars">${h}</span>`;
 }

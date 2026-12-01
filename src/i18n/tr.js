@@ -9,6 +9,7 @@ export default {
 
   app: {
     title: 'Film Rafı',            // the app's name in this language (English: Film Shelf)
+    pageTitle: 'Film Rafı · Kitaplık görünümünde kişisel film günlüğü',
     fileName: 'film-rafi',
     updated: 'Film Rafı güncellendi.',
     reload: 'Yenile',

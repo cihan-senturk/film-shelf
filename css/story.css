@@ -86,9 +86,9 @@
 .yc-score{display:flex;align-items:center;gap:30px}
 .yc-score b{font:300 90px/1 var(--serif);color:#fbefd3}
 .yc-stars{display:flex;gap:6px}
-.st{position:relative;width:54px;height:54px;background:rgba(255,255,255,.14);
+.yc-st{position:relative;width:54px;height:54px;background:rgba(255,255,255,.14);
   clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
-.st span{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f5dc9c,#c99a46)}
+.yc-st span{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(180deg,#f5dc9c,#c99a46)}
 
 /* Bar charts */
 .yc-bars{display:flex;align-items:flex-end;gap:16px;height:560px;width:100%;max-width:880px}

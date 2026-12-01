@@ -4,7 +4,7 @@
  * Requests are served cache-first and refreshed in the background (stale-while-revalidate);
  * only same-origin GETs are handled. Film data from the API is not cached here.
  */
-const CACHE_VERSION = 'film-shelf-v14';
+const CACHE_VERSION = 'film-shelf-v16';
 /* Poster images from TMDB, kept across app versions so shelves stay illustrated offline. */
 const IMAGE_CACHE = 'film-shelf-posters';
 const IMAGE_HOST = 'image.tmdb.org';
