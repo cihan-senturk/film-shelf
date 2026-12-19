@@ -4,7 +4,7 @@
  * Requests are served cache-first and refreshed in the background (stale-while-revalidate);
  * only same-origin GETs are handled. Film data from the API is not cached here.
  */
-const CACHE_VERSION = 'film-shelf-v22';
+const CACHE_VERSION = 'film-shelf-v24';
 /* Poster images from TMDB, kept across app versions so shelves stay illustrated offline. */
 /* Posters are stored as CORS responses (TMDB's image server allows it). Opaque (no-cors) responses
    would be counted by Chrome as ~7 MB each against the storage quota, whatever their real size;
@@ -103,7 +103,19 @@ const SHELL = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    /* Make room first. An earlier version could fill the whole storage quota with posters (opaque
+       responses are counted at ~7 MB each); with the quota full nothing below can be written, the
+       install fails, and the old version — the one that clears nothing — stays in charge forever. */
+    try{
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k.startsWith('film-shelf-posters') && k !== IMAGE_CACHE).map(k => caches.delete(k)));
+    }catch(e){ /* storage unavailable */ }
+    /* The app shell for offline use. If it still can't be stored, install anyway: pages then come
+       from the network, and activate still clears the old copies. */
+    try{ await (await caches.open(CACHE_VERSION)).addAll(SHELL); }catch(e){ /* next version tries again */ }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -117,8 +129,9 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if(req.method !== 'GET') return;
   const url = new URL(req.url);
-  /* Posters shown in <img> (no-cors) are cached; CORS reads for colour sampling go to the network. */
-  if(url.hostname === IMAGE_HOST){
+  /* Posters shown in <img> (no-cors) are cached; CORS reads for colour sampling go to the network.
+     They come through the Worker (/v1/img/…) or, as a fallback, from TMDB directly. */
+  if(url.hostname === IMAGE_HOST || (url.origin !== location.origin && url.pathname.startsWith('/v1/img/'))){
     if(req.mode === 'no-cors') event.respondWith(posterImage(req, event));
     return;
   }
@@ -126,7 +139,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(caches.open(CACHE_VERSION).then(async cache => {
     const cached = await cache.match(req, { ignoreSearch: true });
     const fresh = fetch(req).then(res => {
-      if(res.ok) cache.put(req, res.clone());
+      if(res.ok) cache.put(req, res.clone()).catch(() => {});   // a full quota must not break the page
       return res;
     }).catch(() => cached);
     return cached || fresh;
