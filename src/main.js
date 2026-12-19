@@ -1,6 +1,6 @@
 /** Film Shelf — entry point: load data, build the room, wire up input. */
 import { bayEls, bookEls, cam, films, room, state, ui, watchlist } from './core/state.js';
-import { CONFIG } from './config.js';
+import { CONFIG, TMDB_IMG, TMDB_IMG_DIRECT } from './config.js';
 import { DEV } from './core/prefs.js';
 import { $, todayISO } from './core/util.js';
 import { dbLoad, fromRecord, initSaveHooks, isOutdated, requestPersist, saveNow, store, updateSaveBadge } from './db/store.js';
@@ -178,12 +178,47 @@ function wire(){
   initSaveHooks();
 }
 
+/**
+ * An image the Worker couldn't deliver (Worker down, or not yet updated with /v1/img) is asked
+ * from TMDB directly, once. Error events don't bubble, hence the capture phase.
+ */
+function fallBackToDirectImages(){
+  if(TMDB_IMG === TMDB_IMG_DIRECT) return;
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if(!(img instanceof HTMLImageElement) || img.dataset.direct) return;
+    const src = img.getAttribute('src') || '';
+    if(!src.startsWith(TMDB_IMG)) return;
+    img.dataset.direct = '1';
+    const set = img.getAttribute('srcset');
+    if(set) img.setAttribute('srcset', set.split(TMDB_IMG).join(TMDB_IMG_DIRECT));
+    img.src = TMDB_IMG_DIRECT + src.slice(TMDB_IMG.length);
+  }, true);
+}
+fallBackToDirectImages();
+
+/**
+ * Posters that failed while an older service worker was in charge (one that broke with a full
+ * storage quota) stay broken on the page; once the new one takes over, ask for them once more.
+ */
+function retryBrokenPosters(){
+  document.querySelectorAll('img').forEach(img => {
+    if(!img.complete || img.naturalWidth || !/image\.tmdb\.org|\/v1\/img\//.test(img.currentSrc || img.src)) return;
+    delete img.dataset.direct;
+    const src = img.getAttribute('src'), set = img.getAttribute('srcset');
+    img.removeAttribute('srcset'); img.src = '';
+    if(set) img.setAttribute('srcset', set);
+    img.src = src;
+  });
+}
+
 function registerServiceWorker(){
   if(!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol) || window.__FILM_SHELF_PREVIEW__) return;
   /* A new version takes over in the background (sw.js skips waiting); this page still runs the old
      code, so offer a reload. Not on the very first install, when there was no previous version. */
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    retryBrokenPosters();
     if(hadController) toast(t('app.updated'), { label: t('app.reload'), fn: () => location.reload() }, 60000);
   });
   navigator.serviceWorker.register('./sw.js').catch(e => console.warn('Service worker not registered:', e));

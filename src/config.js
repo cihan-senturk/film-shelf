@@ -20,5 +20,10 @@ export const CONFIG = { ...DEFAULTS, ...(globalThis.__FILM_SHELF_CONFIG__ || {})
  */
 export const DEMO = globalThis.__FILM_SHELF_DEMO__ || null;
 
-/** TMDB's image CDN. Sizes used: w92 (colour sampling), w185 (thumbnails), w342 (shelf), w780 (detail). */
-export const TMDB_IMG = 'https://image.tmdb.org/t/p/';
+/**
+ * Where TMDB images come from. Sizes used: w92 (colour sampling), w185 (thumbnails), w342 (shelf),
+ * w780 (detail). Through the Worker when there is one: some networks refuse connections to
+ * image.tmdb.org but reach Cloudflare. TMDB_IMG_DIRECT is the fallback when the Worker fails.
+ */
+export const TMDB_IMG_DIRECT = 'https://image.tmdb.org/t/p/';
+export const TMDB_IMG = CONFIG.apiBase ? CONFIG.apiBase + '/v1/img/' : TMDB_IMG_DIRECT;
