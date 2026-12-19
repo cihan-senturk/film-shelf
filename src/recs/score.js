@@ -8,7 +8,12 @@
  */
 
 const LOVED = 7;          // a seed: your average score at least this (0–10)
-const MAX_SEEDS = 12;
+/* Lists of different favourites rarely share films when there are few of them: with 6 seeds almost
+   nothing is recommended twice, with 24 most of the top suggestions are. Each seed's list is cached
+   for a week, so the extra seeds cost requests only the first time. */
+const MAX_SEEDS = 24;
+/** How much more a film counts for each further favourite that leads to it. */
+const AGREEMENT_BONUS = .35;
 
 const scoreOf = book => {
   const rated = book.views.filter(v => v.rating > 0);
@@ -46,7 +51,7 @@ export function qualityFactor(m){
 
 /**
  * Combine the seeds' lists. lists: [{ seed: { book, weight }, recs: [movie] }], exclude: Set of ids.
- * Returns [{ movie, score, because: [titles of the seeds that led here, strongest first] }].
+ * Returns [{ movie, score, because: [titles of the seeds that led here, strongest first], seeds: [their books] }].
  */
 export function combine(lists, exclude, limit = 20){
   const out = new Map();
@@ -56,19 +61,40 @@ export function combine(lists, exclude, limit = 20){
       const part = seed.weight * (1 - k / (recs.length + 5));
       const c = out.get(m.id) || { movie: m, raw: 0, from: [] };
       c.raw += part;
-      c.from.push({ title: seed.book.title, part });
+      c.from.push({ title: seed.book.title, part, book: seed.book });
       out.set(m.id, c);
     });
   }
-  return [...out.values()]
+  const ranked = [...out.values()]
     .map(c => ({
       movie: c.movie,
-      /* Each extra favourite pointing here counts a bit more than the sum alone. */
-      score: c.raw * (1 + (c.from.length - 1) * .15) * qualityFactor(c.movie),
+      /* Each extra favourite pointing here counts more than the sum alone: "you loved X and Y". */
+      score: c.raw * (1 + (c.from.length - 1) * AGREEMENT_BONUS) * qualityFactor(c.movie),
       because: c.from.sort((a, b) => b.part - a.part).map(f => f.title),
+      seeds: c.from.map(f => f.book),
     }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score);
+  return spread(ranked, limit);
+}
+
+/** Each earlier suggestion that a favourite already led to makes its next one count this much less. */
+const REPEAT_PENALTY = .8;
+
+/**
+ * Pick the top `limit` so that one favourite (or one pair) does not fill the list: a suggestion's score
+ * shrinks for every suggestion already picked because of the same films.
+ */
+function spread(ranked, limit){
+  const used = new Map(), picked = [], pool = ranked.slice(0, limit * 4);
+  const adjusted = r => r.score * Math.pow(REPEAT_PENALTY, r.because.reduce((n, t) => n + (used.get(t) || 0), 0) / r.because.length);
+  while(picked.length < limit && pool.length){
+    let best = 0;
+    for(let i = 1; i < pool.length; i++) if(adjusted(pool[i]) > adjusted(pool[best])) best = i;
+    const [r] = pool.splice(best, 1);
+    picked.push(r);
+    r.because.forEach(t => used.set(t, (used.get(t) || 0) + 1));
+  }
+  return picked;
 }
 
 /**

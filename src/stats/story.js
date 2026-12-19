@@ -11,6 +11,7 @@ import { fmtDate, fmtNumber, intlLocale, t } from '../i18n/index.js';
 import { posterHTML } from '../shelf/poster.js';
 import { spineHTML } from '../shelf/spine.js';
 import { toast } from '../ui/toast.js';
+import { canShareFiles, downloadBlob, sharePicture } from '../ui/share.js';
 import { enrichBooks } from './enrich.js';
 import { cardToBlob } from './story-export.js';
 import { yearSummary } from './summary.js';
@@ -81,7 +82,7 @@ const CARDS = [
         <div class="ap" style="--d:1.1"><b>${countUp(s.totals.hours, 0)}</b><span>${S('totals.hours')}</span></div>
         <div class="ap" style="--d:1.3"><b>${countUp(s.shelf.lengthCm)}</b><span>${S('totals.cm')}</span></div>
       </div>
-      <p class="yc-note ap" style="--d:1.7">${S('totals.days', { n: storyNum(s.totals.days) })}</p>`,
+      ${equivalentLines(s)}`,
   }),
 
   /* 3. Months */
@@ -109,6 +110,9 @@ const CARDS = [
       </div>`,
   } : null,
 
+  /* The most memorable day */
+  s => s.fun.memorableDay ? memorableDayCard(s.fun.memorableDay) : null,
+
   /* 5. First and last */
   s => s.calendar.first && s.calendar.last && s.calendar.first.uid !== s.calendar.last.uid ? {
     key: 'firstlast',
@@ -128,6 +132,18 @@ const CARDS = [
       ${cardPoster(s.mostWatched[0], 'xl', .2)}
       <h2 class="yc-h ap" style="--d:.7">${esc(s.mostWatched[0].title)}</h2>
       <p class="yc-lead ap" style="--d:.9">${S('mostwatched.lead', { n: s.mostWatched[0].viewings })}</p>`,
+  } : null,
+
+  /* Guess the film of the year (comes before the answer card) */
+  s => s.fun.quiz ? {
+    key: 'quiz',
+    quiz: s.fun.quiz.answer,
+    unique: s.fun.quiz.unique,
+    html: `<div class="yc-kicker ap" style="--d:0">${S('quiz.kicker')}</div>
+      <h2 class="yc-h ap" style="--d:.2">${s.fun.quiz.unique ? S('quiz.title') : S('quiz.titleScore', { n: storyNum(s.fun.quiz.score) })}</h2>
+      <div class="yc-quiz">${s.fun.quiz.options.map((f, i) => `<button class="yc-opt ap" style="--d:${.5 + i * .15}" data-uid="${esc(f.uid)}" tabindex="-1">
+        ${cardPoster(f, 'quiz', 0)}<span>${esc(f.title)}</span></button>`).join('')}</div>
+      <p class="yc-note yc-quiz-msg ap" style="--d:1.3">${S('quiz.hint')}</p>`,
   } : null,
 
   /* 7. The film of the year */
@@ -174,6 +190,17 @@ const CARDS = [
         ${s.crowd.lovedLess[0] ? `<div>${cardPoster(s.crowd.lovedLess[0], 'md', .9)}<p class="cap ap" style="--d:1.2">${S('crowd.less')}<br>${filmLine(s.crowd.lovedLess[0])}<small>${S('crowd.vs', { you: storyNum(s.crowd.lovedLess[0].score), them: storyNum(s.crowd.lovedLess[0].tmdbRating) })}</small></p></div>` : ''}
       </div>
       ${s.crowd.agreement !== null ? `<p class="yc-note ap" style="--d:1.6">${S(s.crowd.agreement <= .8 ? 'crowd.agree' : s.crowd.agreement <= 1.6 ? 'crowd.own' : 'crowd.rebel', { n: storyNum(s.crowd.agreement) })}</p>` : ''}`,
+  } : null,
+
+  /* A loved film almost nobody has rated */
+  s => s.fun.gem ? {
+    key: 'gem',
+    accent: s.fun.gem.color,
+    html: `<div class="yc-kicker ap" style="--d:0">${S('gem.kicker')}</div>
+      ${cardPoster(s.fun.gem, 'lg', .2)}
+      <h2 class="yc-h ap" style="--d:.7">${esc(s.fun.gem.title)}</h2>
+      <p class="yc-lead ap" style="--d:.9">${S('gem.lead', { votes: storyNum(s.fun.gem.votes, 0), score: storyNum(s.fun.gem.score) })}</p>
+      ${s.fun.mainstream && s.fun.mainstream.uid !== s.fun.gem.uid ? `<p class="yc-note ap" style="--d:1.3">${S('gem.mainstream', { title: s.fun.mainstream.title, votes: storyNum(s.fun.mainstream.votes, 0) })}</p>` : ''}`,
   } : null,
 
   /* 11. Genres */
@@ -234,7 +261,9 @@ const CARDS = [
     key: 'with',
     html: `<div class="yc-kicker ap" style="--d:0">${S('with.kicker')}</div>
       <ol class="yc-people">${s.context.with.slice(0, 5).map((g, i) => `<li class="ap" style="--d:${.3 + i * .2}"><b>${esc(g.name)}</b><span>${S('with.films', { n: g.count })}</span></li>`).join('')}</ol>
-      <p class="yc-note ap" style="--d:1.6">${S('with.note', { together: s.context.together, total: s.totals.viewings })}</p>`,
+      <p class="yc-note ap" style="--d:1.6">${S('with.note', { together: s.context.together, total: s.totals.viewings })}</p>
+      ${s.fun.companion ? `<p class="yc-lead yc-best ap" style="--d:2">${S(s.fun.companion.alone === null ? 'with.best' : 'with.bestAlone',
+        { name: s.fun.companion.name, together: storyNum(s.fun.companion.together), alone: storyNum(s.fun.companion.alone || 0) })}</p>` : ''}`,
   } : null,
 
   /* 15. Your words */
@@ -245,20 +274,45 @@ const CARDS = [
       <div class="yc-big ap" style="--d:.2">${countUp(s.notes.words)}</div>
       <p class="yc-lead ap" style="--d:.5">${S('notes.words', { n: s.notes.count })}</p>
       <blockquote class="yc-quote ap" style="--d:1">${esc(clipText(s.notes.longest.note, 420))}</blockquote>
-      <p class="yc-note ap" style="--d:1.4">— ${filmLine(s.notes.longest)}</p>`,
+      <p class="yc-note ap" style="--d:1.4">— ${filmLine(s.notes.longest)}</p>
+      ${s.fun.noteWords ? `<div class="yc-words ap" style="--d:1.8"><small>${S('notes.top')}</small>
+        <div>${s.fun.noteWords.map((w, i) => `<span style="--w:${(w.count / s.fun.noteWords[0].count).toFixed(2)}">${esc(w.word)}<i>${w.count}</i></span>`).join('')}</div></div>` : ''}`,
   } : null,
 
   /* 16. Eras */
   s => s.films.oldest && s.films.newest && s.films.oldest.year !== s.films.newest.year ? {
     key: 'eras',
-    html: `<div class="yc-kicker ap" style="--d:0">${S('eras.kicker')}</div>
-      <h2 class="yc-h ap" style="--d:.2">${S('eras.title', { from: s.films.oldest.year, to: s.films.newest.year })}</h2>
-      <div class="yc-pair">
-        <div>${cardPoster(s.films.oldest, 'sm', .5)}<p class="cap ap" style="--d:.8">${S('eras.oldest')}<br>${filmLine(s.films.oldest)}</p></div>
-        <div>${cardPoster(s.films.newest, 'sm', .9)}<p class="cap ap" style="--d:1.2">${S('eras.newest')}<br>${filmLine(s.films.newest)}</p></div>
-      </div>
-      ${s.films.averageAge !== null ? `<p class="yc-note ap" style="--d:1.6">${S('eras.age', { n: storyNum(s.films.averageAge) })}${s.films.longest ? ` · ${S('eras.longest', { title: s.films.longest.title, n: s.films.longest.runtime })}` : ''}</p>` : ''}`,
+    html: s.fun.filmAge ? `<div class="yc-kicker ap" style="--d:0">${S('eras.ageKicker')}</div>
+      <div class="yc-big ap" style="--d:.2">${s.fun.filmAge.born}</div>
+      <p class="yc-lead ap" style="--d:.6">${S('eras.ageLead', { born: s.fun.filmAge.born, age: s.fun.filmAge.age })}</p>` + erasPair(s, 1)
+    : `<div class="yc-kicker ap" style="--d:0">${S('eras.kicker')}</div>
+      <h2 class="yc-h ap" style="--d:.2">${S('eras.title', { from: s.films.oldest.year, to: s.films.newest.year })}</h2>` + erasPair(s, .5),
   } : null,
+
+  /* The colour of the year */
+  s => s.fun.yearColor ? {
+    key: 'color',
+    accent: s.fun.yearColor.hex,
+    html: `<div class="yc-kicker ap" style="--d:0">${S('color.kicker')}</div>
+      <div class="yc-stripes ap" style="--d:.2">${s.fun.yearColor.spines.map((c, i) => `<i class="grow" style="background:${esc(c)};--d:${.3 + i * .02}"></i>`).join('')}</div>
+      <div class="yc-swatch ap" style="--d:.9;background:${esc(s.fun.yearColor.hex)}"></div>
+      <h2 class="yc-h ap" style="--d:1.1">${S('color.title', { year: s.year, name: t('story.color.names.' + s.fun.yearColor.key) })}</h2>
+      <p class="yc-lead ap" style="--d:1.3">${S('color.lead', { n: storyNum(s.fun.yearColor.share, 0) })}</p>`,
+  } : null,
+
+  /* What kind of viewer */
+  s => s.fun.persona ? {
+    key: 'persona',
+    accent: s.fun.persona.film && s.fun.persona.film.color,
+    html: `<div class="yc-kicker ap" style="--d:0">${S('persona.kicker')}</div>
+      <h2 class="yc-h yc-title ap" style="--d:.3">${S('persona.types.' + s.fun.persona.key + '.name')}</h2>
+      <p class="yc-lead ap" style="--d:.7">${S('persona.types.' + s.fun.persona.key + '.text')}</p>
+      ${s.fun.persona.film ? `<div class="yc-pair one"><div>${cardPoster(s.fun.persona.film, 'sm', 1)}<p class="cap ap" style="--d:1.3">${S('persona.typical')}<br>${filmLine(s.fun.persona.film)}</p></div></div>` : ''}
+      ${s.fun.persona.also.length ? `<p class="yc-note ap" style="--d:1.7">${S('persona.also')}: ${s.fun.persona.also.map(k => `<b>${S('persona.types.' + k + '.name')}</b>`).join(' · ')}</p>` : ''}`,
+  } : null,
+
+  /* The year as a book */
+  s => s.fun.persona && s.totals.films >= 5 ? bookCard(s) : null,
 
   /* 17. Compared with last year */
   s => s.previous && s.previous.viewings ? {
@@ -290,6 +344,67 @@ const CARDS = [
       </div>`,
   }),
 ];
+
+/* ---------- Helpers of the playful cards ---------- */
+
+/** "That's walking to Ankara 3 times" — one line for the hours, one for the shelf. */
+function equivalentLines(s){
+  const e = s.fun.equivalents;
+  if(!e) return `<p class="yc-note ap" style="--d:1.7">${S('totals.days', { n: storyNum(s.totals.days) })}</p>`;
+  return [e.time, e.shelf].filter(Boolean).map((x, i) =>
+    `<p class="yc-note ap" style="--d:${1.7 + i * .3}">${S('totals.eq.' + x.key, { n: storyNum(x.n) })}</p>`).join('');
+}
+
+/** Oldest and newest film side by side, with the average age. */
+function erasPair(s, d){
+  return `<div class="yc-pair">
+        <div>${cardPoster(s.films.oldest, 'sm', d)}<p class="cap ap" style="--d:${d + .3}">${S('eras.oldest')}<br>${filmLine(s.films.oldest)}</p></div>
+        <div>${cardPoster(s.films.newest, 'sm', d + .4)}<p class="cap ap" style="--d:${d + .7}">${S('eras.newest')}<br>${filmLine(s.films.newest)}</p></div>
+      </div>
+      ${s.films.longest ? `<p class="yc-note ap" style="--d:${d + 1.1}">${S('eras.longest', { title: s.films.longest.title, n: s.films.longest.runtime })}</p>` : ''}`;
+}
+
+function memorableDayCard(day){
+  const date = fmtDate(day.date, { day: 'numeric', month: 'long' });
+  const wd = fmtDate(day.date, { weekday: 'long' });
+  const chips = [day.cinema && S('day.cinema'), day.with.length && S('day.with', { names: new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(day.with.slice(0, 3)) }),
+    day.top && `★ ${storyNum(day.top)}`, day.films.length > 1 && S('day.films', { n: day.films.length })].filter(Boolean);
+  return {
+    key: 'day',
+    accent: day.films[0].color,
+    html: `<div class="yc-kicker ap" style="--d:0">${S('day.kicker')}</div>
+      <h2 class="yc-h ap" style="--d:.2">${esc(date)}<small>${esc(wd)}</small></h2>
+      <div class="yc-pair${day.films.length > 1 ? '' : ' one'}">${day.films.slice(0, 2).map((f, i) =>
+        `<div>${cardPoster(f, 'sm', .5 + i * .3)}<p class="cap ap" style="--d:${.8 + i * .3}">${filmLine(f)}</p></div>`).join('')}</div>
+      <div class="yc-tags ap" style="--d:1.3">${chips.map(c => `<span>${c}</span>`).join('')}</div>
+      ${day.note ? `<blockquote class="yc-quote small ap" style="--d:1.6">${esc(clipText(day.note, 200))}</blockquote>` : ''}`,
+  };
+}
+
+/* TMDB genre ids that have their own book titles in i18n (story.book.titles). */
+const BOOK_GENRES = new Set([18, 35, 53, 80, 27, 10749, 878, 14, 16, 12, 28, 99, 9648, 36, 10752, 10402, 10751, 37]);
+
+/** The year's book: a title from the top genre, a subtitle from the persona, bound in the year's colour. */
+function bookCard(s){
+  const id = BOOK_GENRES.has(s.fun.topGenreId) ? s.fun.topGenreId : 'other';
+  const choices = t('story.book.titles.' + id).split('|');
+  const title = choices[s.year % choices.length];
+  const cloth = s.fun.yearColor ? s.fun.yearColor.hex : (s.ratings.highest[0] || {}).color || '#6e1f2a';
+  return {
+    key: 'book',
+    accent: cloth,
+    html: `<div class="yc-kicker ap" style="--d:0">${S('book.kicker')}</div>
+      <div class="yc-cover ap" style="--d:.3;--cloth:${esc(cloth)}">
+        <div class="yc-cover-in">
+          <span class="yc-cover-yr">${s.year}</span>
+          <b>${esc(title)}</b>
+          <i>${S('book.subtitles.' + s.fun.persona.key)}</i>
+          <span class="yc-cover-ch">${S('book.chapters', { n: s.totals.films })}</span>
+        </div>
+      </div>
+      <p class="yc-note ap" style="--d:1.2">${S('book.note', { n: s.totals.films })}</p>`,
+  };
+}
 
 /* ---------- Card helpers ---------- */
 
@@ -342,14 +457,15 @@ export async function openStory(year = room.year){
     <div class="story-progress">${cards.map(() => '<span><i></i></span>').join('')}</div>
     <button class="story-x" aria-label="${esc(t('common.close'))}">${ICON.close}</button>
     <div class="story-stage"><div class="story-frame">${cards.map((c, i) =>
-      `<section class="yc yc-${c.key}" data-i="${i}" style="--accent:${c.accent || '#8a6a3c'}" aria-hidden="true">
+      `<section class="yc yc-${c.key}" data-i="${i}"${c.quiz ? ` data-quiz="${esc(c.quiz)}" data-unique="${c.unique ? 1 : 0}"` : ''} style="--accent:${c.accent || '#8a6a3c'}" aria-hidden="true">
         <div class="yc-bg"></div><div class="yc-in">${c.html}</div>
         <div class="yc-foot">${esc(t('app.title'))} · ${year}</div></section>`).join('')}</div>
       <button class="story-nav prev" aria-label="${esc(t('story.prev'))}"></button>
       <button class="story-nav next" aria-label="${esc(t('story.next'))}"></button></div>
     <div class="story-bar">
       <button class="btn quiet" data-act="pause">${S('pause')}</button>
-      <button class="btn quiet" data-act="save">${S('download')}</button>
+      ${canShareFiles() ? `<button class="btn quiet" data-act="share">${S('share')}</button>` : ''}
+      <button class="btn quiet" data-act="save">${canShareFiles() ? S('downloadShort') : S('download')}</button>
       <button class="btn quiet" data-act="all">${S('allStats')}</button>
     </div>`;
 
@@ -358,10 +474,13 @@ export async function openStory(year = room.year){
   addEventListener('resize', storyFit);
   addEventListener('keydown', storyKey, true);
   root.querySelector('.story-x').onclick = closeStory;
-  root.querySelector('.story-nav.prev').onclick = () => storyGo(story.i - 1);
-  root.querySelector('.story-nav.next').onclick = () => storyGo(story.i + 1);
+  /* The nav buttons cover the card, so a tap on a quiz poster arrives here: answer instead of moving on. */
+  root.querySelector('.story-nav.prev').onclick = e => { if(!quizTap(e)) storyGo(story.i - 1); };
+  root.querySelector('.story-nav.next').onclick = e => { if(!quizTap(e)) storyGo(story.i + 1); };
   root.querySelector('[data-act=pause]').onclick = togglePause;
-  root.querySelector('[data-act=save]').onclick = saveCard;
+  root.querySelector('[data-act=save]').onclick = () => saveCard('download');
+  const shareBtn = root.querySelector('[data-act=share]');
+  if(shareBtn) shareBtn.onclick = () => saveCard('share');
   root.querySelector('[data-act=all]').onclick = () => { closeStory(); openStatsList(year); };
   /* Holding the pointer on a card pauses it, like stories on a phone. */
   const stage = root.querySelector('.story-stage');
@@ -411,13 +530,45 @@ function storyGo(i){
     el.classList.toggle('now', k === i);
     el.querySelector('i').style.animation = 'none';
   });
-  p.left = CARD_MS;
+  p.left = card.dataset.answered ? QUIZ_AFTER_MS : CARD_MS;
   storyStop();
+  if(!p.paused && !p.held) storyStart();
+}
+
+/* ---------- The quiz card ---------- */
+
+const QUIZ_AFTER_MS = 4500;       // how long the answer stays before the story moves on
+
+const quizWaiting = p => { const c = p.root.querySelectorAll('.yc')[p.i]; return !!(c && c.dataset.quiz && !c.dataset.answered); };
+
+function quizTap(e){
+  const p = story, card = p && p.root.querySelectorAll('.yc')[p.i];
+  if(!card || !card.dataset.quiz || card.dataset.answered) return false;
+  const opt = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList && el.classList.contains('yc-opt') && card.contains(el));
+  if(!opt) return false;
+  quizAnswer(card, opt.dataset.uid);
+  return true;
+}
+
+function quizAnswer(card, uid){
+  const p = story, right = uid === card.dataset.quiz;
+  card.dataset.answered = '1';
+  card.classList.add('answered');
+  card.querySelectorAll('.yc-opt').forEach(o => {
+    o.classList.toggle('right', o.dataset.uid === card.dataset.quiz);
+    o.classList.toggle('picked', o.dataset.uid === uid);
+  });
+  const answer = card.querySelector(`.yc-opt[data-uid="${CSS.escape(card.dataset.quiz)}"] span`);
+  const unique = card.dataset.unique === '1';
+  card.querySelector('.yc-quiz-msg').textContent = right ? t(unique ? 'story.quiz.right' : 'story.quiz.rightScore')
+    : t(unique ? 'story.quiz.wrong' : 'story.quiz.wrongScore', { title: answer ? answer.textContent : '' });
+  p.left = QUIZ_AFTER_MS;
   if(!p.paused && !p.held) storyStart();
 }
 
 function storyStart(){
   const p = story, bar = p.root.querySelector('.story-progress span.now i');
+  if(quizWaiting(p)) return;          // the quiz waits for a guess (the arrows still move on)
   p.started = performance.now();
   if(bar){
     bar.style.animation = 'none'; void bar.offsetWidth;
@@ -481,23 +632,30 @@ function runCounters(card){
   });
 }
 
-async function saveCard(){
+/** The current card as a picture: downloaded, or handed to the share sheet. */
+async function saveCard(mode){
   const p = story;
+  if(p.saving) return;
+  p.saving = true;
   const wasPaused = p.paused;
   if(!wasPaused) togglePause();
   const card = p.root.querySelectorAll('.yc')[p.i];
+  const name = `${t('app.fileName')}-${p.year}-${String(p.i + 1).padStart(2, '0')}.png`;
   toast(t('story.saving'), null, 30000);
   try{
     const blob = await cardToBlob(card, W, H);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${t('app.fileName')}-${p.year}-${String(p.i + 1).padStart(2, '0')}.png`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    toast(t('story.saved'));
+    if(mode === 'share'){
+      const how = await sharePicture(blob, name, t('story.shareText', { year: p.year }));
+      if(how === 'shared' || how === 'cancelled') toast(t(how === 'shared' ? 'share.done' : 'share.cancelled'));
+      else if(how === 'downloaded') toast(t('story.saved'));
+    }else{
+      downloadBlob(blob, name);
+      toast(t('story.saved'));
+    }
   }catch(e){
     console.error(e);
     toast(t('story.saveFailed'));
   }
+  p.saving = false;
   if(!wasPaused && story) togglePause();
 }

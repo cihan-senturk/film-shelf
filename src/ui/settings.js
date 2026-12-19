@@ -11,7 +11,7 @@ import { firstFit } from '../shelf/layout.js';
 import { renderRoom } from '../shelf/room.js';
 import { closeModal, confirmDialog, modalHead, openModal } from './modal.js';
 import { toast } from './toast.js';
-import { openLetterboxdImport } from '../importers/import-ui.js';
+import { openImdbImport, openLetterboxdImport } from '../importers/import-ui.js';
 
 /** Developer tool: fill this year with generated books until a second bookcase opens. */
 export function fillYearForTest(){
@@ -72,7 +72,8 @@ export async function openSettings(){
     </div>
     <div class="sec"><h3>${esc(t('settings.importTitle'))}</h3>
       <p class="note-s">${esc(t('settings.importText'))}</p>
-      <div class="m-actions left"><button class="btn" id="impLb">${esc(t('settings.importLetterboxd'))}</button></div>
+      <div class="m-actions left"><button class="btn" id="impLb">${esc(t('settings.importLetterboxd'))}</button>
+        <button class="btn" id="impImdb">${esc(t('settings.importImdb'))}</button></div>
     </div>
     ${DEV ? `<div class="sec"><h3>${esc(t('settings.devTools'))}</h3>
       <div class="m-actions left"><button class="btn quiet" id="fillTest">${esc(t('settings.fillTest'))}</button>
@@ -87,6 +88,7 @@ export async function openSettings(){
   if(ask) ask.onclick = async () => { await requestPersist(); closeModal(true); openSettings(); };
   m.querySelector('#reduceMotion').onchange = e => { state.reduced = e.target.checked; setPref('reducedMotion', state.reduced); document.body.classList.toggle('reduced', state.reduced); };
   m.querySelector('#impLb').onclick = () => openLetterboxdImport();
+  m.querySelector('#impImdb').onclick = () => openImdbImport();
   const rm = m.querySelector('#rmSamples');
   if(rm) rm.onclick = () => { closeModal(); removeSamples(); toast(t('settings.samplesRemoved')); };
   if(DEV){

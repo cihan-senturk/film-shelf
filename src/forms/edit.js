@@ -136,7 +136,7 @@ export function openEditModal(i){
   };
   const renderPosters = () => {
     $m('.posters').innerHTML = f.posters.map((p, k) =>
-      `<button class="pst${k === (f.posterIdx || 0) ? ' on' : ''}" data-k="${k}"><span class="thumb">${posterHTML(f, k, 'w185')}</span>${esc(t(POSTER_KIND_KEYS[p.kind]))}</button>`).join('');
+      `<button class="pst${k === (f.posterIdx || 0) ? ' on' : ''}" data-k="${k}"><span class="thumb">${posterHTML(f, k, 'w185', 64)}</span>${esc(t(POSTER_KIND_KEYS[p.kind]))}</button>`).join('');
     $m('.posters').querySelectorAll('.pst').forEach(btn => {
       btn.onclick = async () => {
         f.posterIdx = +btn.dataset.k;

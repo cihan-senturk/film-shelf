@@ -55,7 +55,7 @@ function renderSearch(m, q){
       const { shown, other } = titles(r);
       const meta = [r.e.year, r.e.cast.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
       return `<button class="res${k === sel ? ' on' : ''}" role="option" aria-selected="${k === sel}" data-k="${k}">
-        <span class="thumb">${posterHTML(r.e, 0, 'w185')}</span>
+        <span class="thumb">${posterHTML(r.e, 0, 'w185', 40)}</span>
         <span class="rt"><b>${esc(shown)}</b>${other !== shown ? `<i>${esc(other)}</i>` : ''}
         <small>${esc(meta)}${libraryBook(r.e.id) ? ` · <em>${esc(t('add.inLibrary'))}</em>` : inWatchlist(r.e.id) ? ` · <em>${esc(t('add.inWatchlist'))}</em>` : ''}</small></span></button>`;
     }).join('');
@@ -128,7 +128,7 @@ function fillEntryForm(m, r, q){
   m.querySelector('h2').textContent = t(existing ? 'add.rewatchTitle' : 'add.title');
   const body = m.querySelector('#mBody');
   body.innerHTML = `
-    <div class="pick"><span class="thumb lg">${posterHTML(e, 0, 'w185')}</span>
+    <div class="pick"><span class="thumb lg">${posterHTML(e, 0, 'w185', 88)}</span>
       <div><div class="pk-t">${esc(shown)}</div>${other !== shown ? `<div class="pk-o">${esc(other)}</div>` : ''}
       <div class="meta">${esc([e.year, e.cast.join(', ')].filter(Boolean).join(' · '))}</div>
       <button class="link" id="chg">← ${esc(t('add.pickAnother'))}</button></div></div>

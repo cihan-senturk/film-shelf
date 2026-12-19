@@ -29,10 +29,16 @@ const placeholder = f => ({ m: MOTIFS[Math.abs(f.id || 0) % MOTIFS.length], p1: 
 /** Any TMDB image (e.g. a streaming service's logo); the offline demo has them embedded. */
 export const tmdbImage = (path, size = 'w92') => (DEMO ? (DEMO.images[size + path] || null) : TMDB_IMG + size + path);
 
-export function posterHTML(f, idx, size){
+/** shownPx: the width it is shown at, for thumbnails — lets the browser pick the 92 or 185 px file. */
+export function posterHTML(f, idx, size, shownPx){
   const list = f.posters && f.posters.length ? f.posters : [placeholder(f)];
   const p = list[idx ?? f.posterIdx ?? 0] || list[0];
   if(p.path){
+    /* Thumbnails (lists, search results) are shown at once and small: no lazy loading, and the
+       92 px file where it is sharp enough (the 185 px one on sharp screens or bigger thumbnails). */
+    if(shownPx && !DEMO){
+      return `<div class="poster photo"><img src="${posterURL(p, 'w185')}" srcset="${posterURL(p, 'w92')} 92w, ${posterURL(p, 'w185')} 185w" sizes="${shownPx}px" alt="" decoding="async" draggable="false"></div>`;
+    }
     return `<div class="poster photo"><img src="${posterURL(p, size)}" alt="" decoding="async" draggable="false"${size === 'w780' ? '' : ' loading="lazy"'}></div>`;
   }
   const localized = p.kind === 'localized';
@@ -63,7 +69,12 @@ export async function ensurePosterColor(f, idx = f.posterIdx || 0, timeout = 300
   const p = (f.posters || [])[idx];
   if(!p || !p.path) return null;
   if(p.color) return p.color;
-  if(!sampled.has(p.path)) sampled.set(p.path, sampleColor(posterURL(p, 'w92')));
+  /* Its own address: a copy of the same poster loaded by an <img> may sit in the cache without the
+     CORS header, and reading that one fails (see corsImageURL in story-export.js). */
+  if(!sampled.has(p.path)){
+    const url = posterURL(p, 'w92');
+    sampled.set(p.path, sampleColor(DEMO || !url ? url : url + '?cors=1'));
+  }
   const color = await Promise.race([sampled.get(p.path), new Promise(r => setTimeout(() => r(null), timeout))]);
   if(color) p.color = color;
   return color;

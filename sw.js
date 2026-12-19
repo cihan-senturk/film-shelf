@@ -4,11 +4,14 @@
  * Requests are served cache-first and refreshed in the background (stale-while-revalidate);
  * only same-origin GETs are handled. Film data from the API is not cached here.
  */
-const CACHE_VERSION = 'film-shelf-v16';
+const CACHE_VERSION = 'film-shelf-v22';
 /* Poster images from TMDB, kept across app versions so shelves stay illustrated offline. */
-const IMAGE_CACHE = 'film-shelf-posters';
+/* Posters are stored as CORS responses (TMDB's image server allows it). Opaque (no-cors) responses
+   would be counted by Chrome as ~7 MB each against the storage quota, whatever their real size;
+   v2 replaces the old cache that held them (it is deleted on activate). */
+const IMAGE_CACHE = 'film-shelf-posters-v2';
 const IMAGE_HOST = 'image.tmdb.org';
-const MAX_IMAGES = 600;
+const MAX_IMAGES = 400;
 
 const SHELL = [
   './',
@@ -86,12 +89,15 @@ const SHELL = [
   'src/importers/files.js',
   'src/importers/letterboxd-plan.js',
   'src/importers/letterboxd.js',
+  'src/importers/imdb-plan.js',
+  'src/importers/imdb.js',
   'src/importers/import-ui.js',
   'src/stats/summary.js',
   'src/stats/view.js',
   'src/ui/modal.js',
   'src/ui/rating.js',
   'src/ui/settings.js',
+  'src/ui/share.js',
   'src/ui/toast.js',
   'src/years/years.js',
 ];
@@ -113,7 +119,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   /* Posters shown in <img> (no-cors) are cached; CORS reads for colour sampling go to the network. */
   if(url.hostname === IMAGE_HOST){
-    if(req.mode === 'no-cors') event.respondWith(posterImage(req));
+    if(req.mode === 'no-cors') event.respondWith(posterImage(req, event));
     return;
   }
   if(url.origin !== location.origin) return;
@@ -127,20 +133,38 @@ self.addEventListener('fetch', event => {
   }));
 });
 
-async function posterImage(req){
-  const cache = await caches.open(IMAGE_CACHE);
-  const hit = await cache.match(req);
-  if(hit) return hit;
-  const res = await fetch(req);
-  if(res.ok || res.type === 'opaque'){
-    await cache.put(req, res.clone());
-    trimImages(cache);
+/**
+ * A poster: from the cache when it was seen before, otherwise from TMDB — handed to the page as soon
+ * as it arrives. Storing it happens afterwards and may fail (a full quota) without the page noticing.
+ */
+async function posterImage(req, event){
+  let cache = null;
+  try{
+    cache = await caches.open(IMAGE_CACHE);
+    const hit = await cache.match(req.url);
+    if(hit) return hit;
+  }catch(e){ /* storage unavailable: straight to the network */ }
+  let res;
+  try{
+    /* A readable (CORS) copy: stored and counted at its real size. */
+    /* At an address of its own: an earlier plain <img> load may have left a copy of the poster in
+       the HTTP cache without the CORS header (TMDB sends it only when asked), and reading through
+       that copy fails. */
+    res = await fetch(req.url + (req.url.includes('?') ? '' : '?cors=1'), { mode: 'cors', credentials: 'omit' });
+  }catch(e){
+    return fetch(req);              // shown as before, just not stored
   }
+  if(res.ok && cache) event.waitUntil(cache.put(req.url, res.clone()).then(trimSoon).catch(() => {}));
   return res;
 }
 
-/** Keep the poster cache bounded: drop the oldest entries beyond MAX_IMAGES. */
-async function trimImages(cache){
-  const keys = await cache.keys();
-  for(let i = 0; i < keys.length - MAX_IMAGES; i++) await cache.delete(keys[i]);
+/** Keep the poster cache bounded (oldest out beyond MAX_IMAGES); checked every 25 new posters, not each one. */
+let storedSinceTrim = 0;
+function trimSoon(){
+  if(++storedSinceTrim < 25) return;
+  storedSinceTrim = 0;
+  return caches.open(IMAGE_CACHE).then(async cache => {
+    const keys = await cache.keys();
+    for(let i = 0; i < keys.length - MAX_IMAGES; i++) await cache.delete(keys[i]);
+  });
 }

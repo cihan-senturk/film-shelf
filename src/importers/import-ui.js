@@ -15,13 +15,32 @@ import { switchYear } from '../years/years.js';
 import { renderStack } from '../watchlist/watchlist.js';
 import { applyImport, matchOne, pool, readExport } from './letterboxd.js';
 import { planImport } from './letterboxd-plan.js';
+import { planImdb } from './imdb-plan.js';
+import { matchImdb, readImdbFiles } from './imdb.js';
 
-const IL = (k, p) => esc(t('import.' + k, p));
+/**
+ * Where the films come from. Each source reads its files into the same plan (films with viewings,
+ * a watchlist) and finds each film on TMDB its own way; the steps after that are shared.
+ * `texts`: the keys this source words differently (under importImdb.* for IMDb).
+ */
+const SOURCES = {
+  letterboxd: { id: 'letterboxd', texts: new Set(),
+    read: async files => planImport(await readExport(files)), match: matchOne },
+  imdb: { id: 'imdb', texts: new Set(['title', 'how1', 'how2', 'how3', 'chooseHint', 'nothing', 'unreadable', 'matchHint', 'lb']),
+    read: async files => planImdb(await readImdbFiles(files)), match: matchImdb },
+};
+let SRC = SOURCES.letterboxd;
+const textKey = k => (SRC.texts.has(k) ? 'importImdb.' : 'import.') + k;
+const IL = (k, p) => esc(t(textKey(k), p));
 const impNum = n => fmtNumber(n);
 
-export function openLetterboxdImport(){
+export const openLetterboxdImport = () => openImport('letterboxd');
+export const openImdbImport = () => openImport('imdb');
+
+function openImport(source){
   closeModal(true);
-  const m = openModal(`${modalHead(t('import.title'))}<div class="m-body imp"></div>`);
+  SRC = SOURCES[source];
+  const m = openModal(`${modalHead(t(textKey('title')))}<div class="m-body imp"></div>`);
   stepChoose(m);
 }
 
@@ -41,13 +60,12 @@ function stepChoose(m, error){
     if(!files.length) return;
     impBody(m).innerHTML = `<p class="empty">${IL('reading')}</p>`;
     try{
-      const data = await readExport([...files]);
-      const plan = planImport(data);
-      if(!plan.films.length && !plan.undated.length && !plan.watchlist.length){ stepChoose(m, t('import.nothing')); return; }
+      const plan = await SRC.read([...files]);
+      if(!plan.films.length && !plan.undated.length && !plan.watchlist.length){ stepChoose(m, t(textKey('nothing'))); return; }
       stepSummary(m, plan);
     }catch(e){
       console.error(e);
-      stepChoose(m, t('import.unreadable'));
+      stepChoose(m, t(textKey('unreadable')));
     }
   };
   input.onchange = () => take(input.files);
@@ -65,6 +83,8 @@ function stepSummary(m, plan){
       <div><b>${impNum(plan.films.length)}</b><span>${IL('films')}</span></div>
       <div><b>${years.length ? (years.length > 1 ? `${years[0]}–${years[years.length - 1]}` : years[0]) : '—'}</b><span>${IL('years')}</span></div>
     </div>
+    ${SRC.id === 'imdb' ? `<div class="info">${IL('imdbDates')}</div>` : ''}
+    ${plan.skipped ? `<p class="note-s">${IL('imdbSkipped', { n: plan.skipped })}</p>` : ''}
     ${plan.undated.length ? `<label class="switch"><input type="checkbox" id="impUndated"><span>${IL('undated', { n: plan.undated.length })}</span></label><p class="note-s">${IL('undatedHint')}</p>` : ''}
     ${plan.watchlist.length ? `<label class="switch"><input type="checkbox" id="impWl" checked><span>${IL('watchlist', { n: plan.watchlist.length })}</span></label>` : ''}
     <p class="note-s">${IL('matchHint')}</p>
@@ -86,7 +106,7 @@ async function stepMatch(m, items, wlItems){
     impBody(m).querySelector('.imp-prog-t').textContent = t('import.matching', { done, total });
     impBody(m).querySelector('.imp-bar i').style.width = (done / total * 100) + '%';
   };
-  await pool(all, async it => { if(m.isConnected) Object.assign(it, await matchOne(it)); }, prog);
+  await pool(all, async it => { if(m.isConnected) Object.assign(it, await SRC.match(it)); }, prog);
   if(!m.isConnected) return;
   stepReview(m, all);
 }
@@ -97,7 +117,7 @@ function stepReview(m, all){
   const row = it => {
     const c = it.candidates.find(r => r.id === it.pick);
     return `<div class="imp-row" data-key="${esc(it.key)}${it.wl ? '#wl' : ''}">
-      ${c ? `<span class="thumb">${posterHTML(c, 0, 'w185')}</span>` : '<span class="thumb imp-none">?</span>'}
+      ${c ? `<span class="thumb">${posterHTML(c, 0, 'w185', 40)}</span>` : '<span class="thumb imp-none">?</span>'}
       <span class="rt"><small>${IL('lb')}: ${esc(it.name)}${it.year ? ` (${it.year})` : ''}${it.wl ? ` · ${IL('wlShort')}` : ''}</small>
         ${c ? `<b>${esc(c.title)}${c.year ? ` <i>${c.year}</i>` : ''}</b>${c.originalTitle !== c.title ? `<i>${esc(c.originalTitle)}</i>` : ''}` : `<b class="none">${IL(it.status === 'error' ? 'error' : 'notFound')}</b>`}</span>
       <span class="imp-acts">${it.candidates.length > 1 || !c ? `<button class="btn quiet" data-act="other">${IL('other')}</button>` : ''}
@@ -139,7 +159,7 @@ function openAlternatives(rowEl, it, onPick){
   box.hidden = !box.hidden;
   if(box.hidden) return;
   const draw = list => {
-    box.querySelector('.imp-alt-list').innerHTML = list.length ? list.map(c => `<button class="res" data-id="${c.id}"><span class="thumb">${posterHTML(c, 0, 'w185')}</span>
+    box.querySelector('.imp-alt-list').innerHTML = list.length ? list.map(c => `<button class="res" data-id="${c.id}"><span class="thumb">${posterHTML(c, 0, 'w185', 40)}</span>
       <span class="rt"><b>${esc(c.title)}</b>${c.originalTitle !== c.title ? `<i>${esc(c.originalTitle)}</i>` : ''}<small>${c.year || ''}</small></span></button>`).join('')
       : `<p class="empty">${esc(t('add.noResults'))}</p>`;
     box.querySelectorAll('[data-id]').forEach(b => { b.onclick = () => onPick(list.find(c => c.id === +b.dataset.id)); });

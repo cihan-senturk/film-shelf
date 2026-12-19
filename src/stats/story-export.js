@@ -8,10 +8,15 @@
 
 const dataURLs = new Map();
 
+/* TMDB's image server leaves the CORS header out when a request has no Origin (a plain <img>) but
+   does not say the answer depends on it, so the browser may hand that header-less copy to a later
+   CORS read and the read fails. A CORS read therefore asks for an address of its own. */
+const corsImageURL = url => (/^https:\/\/image\.tmdb\.org\//.test(url) && !url.includes('?') ? url + '?cors=1' : url);
+
 async function toDataURL(url){
   if(url.startsWith('data:')) return url;
   if(!dataURLs.has(url)){
-    dataURLs.set(url, fetch(url, { mode: 'cors' }).then(r => {
+    dataURLs.set(url, fetch(corsImageURL(url), { mode: 'cors' }).then(r => {
       if(!r.ok) throw new Error(`${r.status} ${url}`);
       return r.blob();
     }).then(b => new Promise((resolve, reject) => {
@@ -47,6 +52,9 @@ async function pageCSS(){
   return cssCache;
 }
 
+/** CSS as XML text: the SVG is an XML document, where a `<` in the CSS (`syntax: '<angle>'`) would open a tag. */
+const xmlText = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
 export async function cardToBlob(card, width, height){
   const clone = card.cloneNode(true);
   clone.classList.add('still', 'on');
@@ -59,7 +67,7 @@ export async function cardToBlob(card, width, height){
   const css = await pageCSS();
   const html = new XMLSerializer().serializeToString(clone);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="story-export" style="width:${width}px;height:${height}px"><style>${css.replace(/<\//g, '<\\/')}</style>${html}</div>
+    <div xmlns="http://www.w3.org/1999/xhtml" class="story-export" style="width:${width}px;height:${height}px"><style>${xmlText(css)}</style>${html}</div>
   </foreignObject></svg>`;
 
   const img = new Image();

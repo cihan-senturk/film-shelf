@@ -16,11 +16,16 @@ import { openFilm } from '../detail/film-view.js';
 const R = (k, p) => esc(t('recs.' + k, p));
 const yearOf = m => (m.year ? ` <i>${m.year}</i>` : '');
 
-/** "Because you loved A and B" */
+/** "Because you loved A" / "You loved A and B" (names in gold when several favourites agree). HTML. */
 function because(titles){
   const shown = titles.slice(0, 2), more = titles.length - shown.length;
-  const names = new Intl.ListFormat(intlLocale(), { style: 'long', type: 'conjunction' }).format(shown.map(s => `“${s}”`));
-  return more > 0 ? t('recs.becauseMore', { names, n: more }) : t('recs.because', { names });
+  const quote = s => `“${esc(s)}”`;
+  if(titles.length === 1) return esc(t('recs.because', { names: '\u0000' })).replace('\u0000', quote(shown[0]));
+  const names = new Intl.ListFormat(intlLocale(), { style: 'long', type: 'conjunction' }).format(shown.map(() => '\u0001'));
+  const parts = shown.map(s => `<em>${quote(s)}</em>`);
+  let html = esc(t(more > 0 ? 'recs.becauseMore' : 'recs.becauseMany', { names: '\u0000', n: more }));
+  html = html.replace('\u0000', esc(names));
+  return html.replace(/\u0001/g, () => parts.shift());
 }
 
 const errorText = e => t(e instanceof CatalogError && e.code === 'offline' ? 'recs.offline' : 'recs.error');
@@ -37,9 +42,9 @@ export async function fillRecs(box, opts = {}){
   box.innerHTML = `<div class="recs-list">${items.map(({ movie: m, because: b }) => `
     <div class="rec-row" data-id="${m.id}">
       <button class="row-open" data-act="open" aria-label="${R('details', { title: m.title })}">
-        <span class="thumb">${posterHTML(m, 0, 'w185')}</span>
+        <span class="thumb">${posterHTML(m, 0, 'w185', 40)}</span>
         <span class="rt"><b>${esc(m.title)}${yearOf(m)}</b>${m.originalTitle && m.originalTitle !== m.title ? `<i>${esc(m.originalTitle)}</i>` : ''}
-          <small>${esc(because(b))}</small></span></button>
+          <small class="${b.length > 1 ? 'rec-multi' : ''}">${because(b)}</small></span></button>
       <span class="wl-acts"><button class="btn" data-act="add">+ ${R('add')}</button>
         <button class="wl-ic" data-act="no" aria-label="${R('dismiss')}" title="${R('dismiss')}">${ICON.close}</button></span>
     </div>`).join('')}</div>`;
@@ -83,7 +88,7 @@ export async function fillAlsoLiked(panel, f, opts = {}){
   if(!list.length){ box.remove(); return; }
   box.querySelector('.al-strip').innerHTML = list.map(m => `
     <div class="al" data-id="${m.id}">
-      <button class="al-open" title="${esc(m.title)}${m.year ? ` (${m.year})` : ''}"><span class="al-p">${posterHTML(m, 0, 'w185')}</span><span class="al-t">${esc(m.title)}</span></button>
+      <button class="al-open" title="${esc(m.title)}${m.year ? ` (${m.year})` : ''}"><span class="al-p">${posterHTML(m, 0, 'w185', 76)}</span><span class="al-t">${esc(m.title)}</span></button>
       <button class="al-add" aria-label="${R('addHint', { title: m.title })}" title="${R('addHint', { title: m.title })}">+</button></div>`).join('');
   box.querySelectorAll('.al').forEach(tile => {
     const m = list.find(x => x.id === +tile.dataset.id), add = tile.querySelector('.al-add');

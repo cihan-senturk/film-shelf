@@ -118,7 +118,7 @@ function renderList(m, pickedUid){
     <div class="wl-list">${watchlist.map(w => `
       <div class="wl-row${w === picked ? ' on' : ''}" data-uid="${w.uid}">
         <button class="row-open" data-act="open" aria-label="${esc(t('recs.details', { title: shownName(w) }))}">
-          <span class="thumb">${posterHTML(w, 0, 'w185')}</span>
+          <span class="thumb">${posterHTML(w, 0, 'w185', 40)}</span>
           <span class="rt"><b>${esc(shownName(w))}</b>${otherName(w) !== shownName(w) ? `<i>${esc(otherName(w))}</i>` : ''}
             <small>${esc([w.year, (w.directors || [])[0]].filter(Boolean).join(' · '))}${w.addedAt ? ` · ${esc(t('watchlist.added', { date: fmtDate(w.addedAt.slice(0, 10), { day: 'numeric', month: 'short' }) }))}` : ''}</small></span></button>
         <span class="wl-acts">

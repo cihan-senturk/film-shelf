@@ -4,6 +4,7 @@
  * crisp at any scale), from the same layout the shelves use on screen.
  */
 import { bookEls, caseEls, films, room } from '../core/state.js';
+import { downloadBlob, sharePicture } from '../ui/share.js';
 import { fmtNumber, t } from '../i18n/index.js';
 import { shownName } from '../library/books.js';
 import { toast } from '../ui/toast.js';
@@ -38,19 +39,21 @@ function offsetIn(el, root){
 
 const roundRect = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
 
-export async function exportRoomImage(){
+/** The room as one big JPEG: downloaded, or (mode 'share') handed to the share sheet. */
+export async function exportRoomImage(mode = 'download'){
   toast(t('export.working'), null, 60000);
   try{
     const blob = await renderRoomImage();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${t('app.fileName')}-${room.year}.jpg`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast(t('export.done', { size: fmtNumber(blob.size / 1048576, { maximumFractionDigits: 1 }) }));
+    const name = `${t('app.fileName')}-${room.year}.jpg`;
+    const size = fmtNumber(blob.size / 1048576, { maximumFractionDigits: 1 });
+    if(mode === 'share'){
+      const how = await sharePicture(blob, name, t('export.shareText', { year: room.year }));
+      if(how === 'shared' || how === 'cancelled') toast(t(how === 'shared' ? 'share.done' : 'share.cancelled'));
+      else if(how === 'downloaded') toast(t('export.done', { size }));
+      return;
+    }
+    downloadBlob(blob, name);
+    toast(t('export.done', { size }));
   }catch(e){
     console.error(e);
     toast(t('export.failed'));

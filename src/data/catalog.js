@@ -153,6 +153,16 @@ export async function getMovie(id){
   return structuredClone(details.get(id));
 }
 
+/**
+ * The TMDB id of the film with this IMDb id ("tt…"), or null when TMDB has no such film.
+ * Throws CatalogError('not_found') when the Worker predates this lookup.
+ */
+export async function findByImdb(imdbId){
+  if(DEMO){ const m = DEMO.movies.find(x => x.imdbId === imdbId); return m ? m.id : null; }
+  if(!isLive() || !/^tt\d+$/.test(imdbId || '')) return null;
+  return (await cachedApi('movie', `/v1/find/imdb/${imdbId}`, {})).id || null;
+}
+
 const recCache = new Map();   // id → recommendations (session cache)
 
 /**

@@ -3,6 +3,7 @@
  * year is entering another room: the room darkens, the year appears, the new room lights up.
  */
 import { cam, dur, films, room, state, ui } from '../core/state.js';
+import { canShareFiles } from '../ui/share.js';
 import { $, esc, todayISO } from '../core/util.js';
 import { t } from '../i18n/index.js';
 import { ROMAN, caseOfRow, inYear } from '../library/books.js';
@@ -88,9 +89,12 @@ export function openYearMenu(){
       return `<button class="yr${y === room.year ? ' on' : ''}" data-y="${y}"><b>${y}</b><span>${esc(parts.join(' · '))}</span></button>`;
     }).join('')
   }</div>
-    <div class="m-actions left"><button class="btn quiet" id="exportImg">${esc(t('export.button', { year: room.year }))}</button></div>
+    <div class="m-actions left"><button class="btn quiet" id="exportImg">${esc(t('export.button', { year: room.year }))}</button>
+      ${canShareFiles() ? `<button class="btn quiet" id="shareImg">${esc(t('export.share'))}</button>` : ''}</div>
     <p class="note-s">${esc(t('export.hint'))}</p></div>`);
   m.querySelectorAll('.yr').forEach(b => { b.onclick = () => { closeModal(); switchYear(+b.dataset.y); }; });
   m.querySelector('#exportImg').onclick = () => { closeModal(); exportRoomImage(); };
+  const share = m.querySelector('#shareImg');
+  if(share) share.onclick = () => { closeModal(); exportRoomImage('share'); };
   setTimeout(() => m.querySelector('.yr.on')?.focus(), 40);
 }

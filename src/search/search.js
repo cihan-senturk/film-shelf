@@ -71,7 +71,7 @@ function drawResults(){
     const y = r.f.place.year, g = y === room.year ? t('search.thisRoom', { year: y }) : String(y);
     if(g !== group){ html += `<div class="sgrp">${esc(g)}</div>`; group = g; }
     html += `<button class="sr${k === srch.sel ? ' on' : ''}" data-k="${k}" role="option">
-      <span class="thumb">${posterHTML(r.f, undefined, 'w185')}</span>
+      <span class="thumb">${posterHTML(r.f, undefined, 'w185', 40)}</span>
       <span class="st"><b>${esc(shownName(r.f))}</b><small>${r.why ? `<em>${esc(r.why)}</em> · ` : ''}${esc(whereIs(r.f))}</small></span>
       ${y !== room.year ? `<span class="yb">${y}</span>` : ''}</button>`;
   });

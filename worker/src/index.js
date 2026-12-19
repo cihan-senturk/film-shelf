@@ -11,6 +11,7 @@
  *                                                 countries, TMDB rating, IMDb id, posters, trailer)
  *   /v1/movie/<id>/watch?region=<TR>           → where to watch in that country (streaming, rent, buy);
  *                                                 data from JustWatch via TMDB
+ *   /v1/find/imdb/<tt…>                        → { id } the TMDB film with that IMDb id ({ id: null }: none)
  *   /v1/movie/<id>/recommendations?lang=…      → { results: [SearchResult + voteAverage, voteCount] }
  *                                                 films people who liked this one also liked (TMDB),
  *                                                 or similar films when TMDB has no recommendations
@@ -77,6 +78,11 @@ export default {
           () => search(env, q, lang, year));
       }
 
+      const imdb = url.pathname.match(/^\/v1\/find\/imdb\/(tt\d{5,10})$/);
+      if (imdb) {
+        return await cached(request, ctx, `imdb:${imdb[1]}`, MOVIE_TTL, cors, () => findImdb(env, imdb[1]));
+      }
+
       const rec = url.pathname.match(/^\/v1\/movie\/(\d{1,9})\/recommendations$/);
       if (rec) {
         return await cached(request, ctx, `recs:${lang}:${rec[1]}`, MOVIE_TTL, cors,
@@ -135,6 +141,13 @@ async function tmdb(env, path, params) {
 const yearOf = date => (date && /^\d{4}/.test(date) ? +date.slice(0, 4) : null);
 
 const MAX_RECS = 20;
+
+/** The TMDB film for an IMDb id (films only: series and episodes are not shelf material). */
+async function findImdb(env, imdbId) {
+  const d = await tmdb(env, `/find/${imdbId}`, { external_source: 'imdb_id' });
+  const m = (d.movie_results || [])[0];
+  return { id: m ? m.id : null };     // "none" is an answer too: cached, so a re-import doesn't ask again
+}
 
 /** A compact film for lists (search, recommendations). */
 const listItem = r => ({

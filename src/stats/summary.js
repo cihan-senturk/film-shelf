@@ -285,5 +285,228 @@ export function yearSummary(allBooks, year, options = {}){
     of: books.length,
   };
 
-  return { year, totals, calendar, ratings, mostWatched, crowd, notes, films, languages, countries, genres, actors, directors, context, previous, shelf, coverage };
+  /* ---------- The playful cards ---------- */
+  const fun = {
+    quiz: quizOf(byScore),
+    gem: gemOf(books),
+    mainstream: mainstreamOf(books),
+    memorableDay: memorableDayOf(perDay, views),
+    filmAge: filmAgeOf(views, year),
+    companion: companionOf(views),
+    noteWords: noteWordsOf(noted.map(x => x.v.note)),
+    yearColor: yearColorOf(shelf.colors),
+    equivalents: equivalentsOf(totals.hours, shelf.lengthCm),
+    topGenreId: topGenreIdOf(books, genres.top[0]),
+  };
+  fun.persona = personaOf({ books, totals, films, languages, directors, earlier, ratings, byScore, mostWatched });
+
+  return { year, totals, calendar, ratings, mostWatched, crowd, notes, films, languages, countries, genres, actors, directors, context, previous, shelf, coverage, fun };
+}
+
+/* ---------- The playful cards: helpers (each returns null when there is too little to say) ---------- */
+
+/** A small deterministic shuffle, so the quiz looks the same every time the story is opened. */
+function seededOrder(items, seed){
+  let h = 2166136261;
+  for(const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return items.map((x, i) => ({ x, k: Math.imul(h ^ (i + 1) * 2654435761, 2246822519) >>> 0 })).sort((a, b) => a.k - b.k).map(o => o.x);
+}
+
+/**
+ * "Which one did you rate highest?": the winner and three films that scored strictly less. When
+ * several films share the top score, one of them is the answer and the question names the score
+ * ("Which one got a 10?"), so exactly one option is right either way.
+ */
+function quizOf(byScore){
+  const sorted = [...byScore].sort((a, b) => b.score - a.score);
+  const topScore = sorted.length ? sorted[0].score : null;
+  const tied = sorted.filter(f => f.score === topScore), lower = sorted.filter(f => f.score < topScore);
+  if(lower.length < 3) return null;
+  const answer = seededOrder(tied, tied.map(f => f.uid).join())[0];
+  return { answer: answer.uid, score: topScore, unique: tied.length === 1, options: seededOrder([answer, ...lower.slice(0, 3)], answer.uid) };
+}
+
+/** A film you loved that few people have rated on TMDB. */
+const GEM_MAX_VOTES = 1500;
+function gemOf(books){
+  const loved = books.filter(f => (myScore(f) || 0) >= 8 && (f.tmdbVotes || 0) > 0 && f.tmdbVotes < GEM_MAX_VOTES);
+  if(!loved.length) return null;
+  const f = loved.sort((a, b) => a.tmdbVotes - b.tmdbVotes || myScore(b) - myScore(a))[0];
+  return ref(f, { votes: f.tmdbVotes, score: round1(myScore(f)) });
+}
+
+/** The film the most people have rated. */
+function mainstreamOf(books){
+  const known = books.filter(f => (f.tmdbVotes || 0) >= 1000);
+  if(!known.length) return null;
+  const f = known.reduce((a, b) => (b.tmdbVotes > a.tmdbVotes ? b : a));
+  return ref(f, { votes: f.tmdbVotes });
+}
+
+/** The day with the most going on: the cinema, company, a high rating, a note, several films. */
+function memorableDayOf(perDay, views){
+  let best = null;
+  for(const [date, list] of perDay){
+    const vs = views.filter(x => x.v.date === date);
+    const top = Math.max(0, ...vs.map(x => x.v.rating || 0));
+    const cinema = vs.some(x => x.v.where === 'cinema');
+    const withWhom = [...new Set(vs.flatMap(x => x.v.with || []))];
+    const note = vs.map(x => (x.v.note || '').trim()).filter(Boolean).sort((a, b) => b.length - a.length)[0] || null;
+    const reasons = (cinema ? 1 : 0) + (withWhom.length ? 1 : 0) + (top >= 16 ? 1 : 0) + (note ? 1 : 0) + (list.length > 1 ? 1 : 0);
+    const score = (cinema ? 2 : 0) + (withWhom.length ? 1.5 : 0) + (top >= 16 ? (top - 14) / 2 : 0) + (note ? 1 : 0) + (list.length - 1) * .6;
+    if(reasons >= 2 && (!best || score > best.score)) best = { date, score, cinema, with: withWhom, top: top ? toScore(top) : null, note, films: list.map(f => ref(f)) };
+  }
+  if(!best) return null;
+  delete best.score;
+  return best;
+}
+
+/** "Your taste was born in 1987": the average release year of what you watched. */
+function filmAgeOf(views, year){
+  const ys = views.map(x => x.f.year).filter(Boolean);
+  if(ys.length < 3) return null;
+  const born = Math.round(avg(ys));
+  return { born, age: year - born };
+}
+
+/** Who you rate films higher with: the average of viewings shared with someone vs. watched alone. */
+function companionOf(views){
+  const rated = views.filter(x => x.v.rating > 0);
+  const alone = rated.filter(x => !(x.v.with && x.v.with.length));
+  const per = new Map();
+  rated.forEach(x => (x.v.with || []).forEach(n => { if(!per.has(n)) per.set(n, []); per.get(n).push(toScore(x.v.rating)); }));
+  const best = [...per.entries()].filter(([, rs]) => rs.length >= 2).map(([name, rs]) => ({ name, avg: avg(rs), count: rs.length }))
+    .sort((a, b) => b.avg - a.avg || b.count - a.count)[0];
+  if(!best) return null;
+  const aloneAvg = alone.length >= 2 ? avg(alone.map(x => toScore(x.v.rating))) : null;
+  return { name: best.name, together: round1(best.avg), count: best.count, alone: aloneAvg === null ? null : round1(aloneAvg) };
+}
+
+/* Words too common to say anything about a film (Turkish and English). */
+const STOPWORDS = new Set(('bir bu şu o ve ile de da ki mi mu mü mı ama fakat çok daha en gibi için kadar sonra önce olan oldu olarak ' +
+  'ben sen biz siz onlar beni bana benim seni sana senin onu ona onun bizi bize bizim hiç her şey bence filmi film filmin filme ' +
+  'değil var yok gerçekten biraz bile hem ise yine artık hep zaten sadece tam bütün tüm böyle öyle şöyle nasıl neden niye ' +
+  'olmuş olur olduğu olduğunu etti eden yaptı oldukça içinde üzerine kendi kendini başka diğer ayrıca hala hâlâ belki ' +
+  'the and that this with for was but are not you have has had its it\'s just film movie very really what when there their they ' +
+  'from about would could into than then them been were which more most some much also only even').split(/\s+/));
+
+/** The words you used most in your notes (four letters or more, counted per note). */
+function noteWordsOf(notes){
+  const count = new Map();
+  for(const n of notes){
+    const ws = new Set(n.toLocaleLowerCase('tr').match(/[\p{L}][\p{L}'’-]*[\p{L}]/gu) || []);
+    ws.forEach(w => {
+      w = w.replace(/['’].*$/, '');           // "Nolan'ın" → "nolan"
+      if(w.length < 4 || STOPWORDS.has(w)) return;
+      count.set(w, (count.get(w) || 0) + 1);
+    });
+  }
+  const top = [...count.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr')).slice(0, 8);
+  return top.length ? top.map(([word, n]) => ({ word, count: n })) : null;
+}
+
+/* ---------- Colour of the year ---------- */
+
+/* Named book-cloth colours; the names live in i18n (story.color.names.<key>). */
+export const COLOR_NAMES = [
+  ['burgundy', '#6e1f2a'], ['red', '#a3322b'], ['rust', '#a4522a'], ['orange', '#c7772f'], ['mustard', '#b58e2a'],
+  ['olive', '#6b6a2c'], ['green', '#2f6b3a'], ['emerald', '#1f6b5a'], ['teal', '#1f5f6b'], ['navy', '#1f3157'],
+  ['blue', '#2f5a9a'], ['indigo', '#3b2f6b'], ['purple', '#5f2f6b'], ['plum', '#6b2f52'], ['rose', '#b0606a'],
+  ['brown', '#5e3d24'], ['tan', '#a88a62'], ['cream', '#d8c9a3'], ['grey', '#6b6b6b'], ['black', '#232323'],
+];
+
+const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if(!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgbHex = c => '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+function hueOf([r, g, b]){
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if(!d) return { h: 0, s: 0, l: (mx + mn) / 510 };
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const l = (mx + mn) / 510;
+  return { h: (h * 60 + 360) % 360, s: d / 255 / (1 - Math.abs(2 * l - 1) || 1), l };
+}
+/** Nearest name, weighting hue differences (people name colours by hue first). */
+export function colorName(hex){
+  const c = hexRgb(hex);
+  if(!c) return null;
+  const a = hueOf(c);
+  let best = null, bestD = Infinity;
+  for(const [key, ref] of COLOR_NAMES){
+    const b = hueOf(hexRgb(ref));
+    const dh = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h)) / 180;
+    const sat = Math.min(a.s, b.s);
+    const d = (dh * sat) ** 2 * 3 + (a.s - b.s) ** 2 + (a.l - b.l) ** 2 * 2;
+    if(d < bestD){ bestD = d; best = key; }
+  }
+  return best;
+}
+
+/** The colour most of the year's spines share: the busiest named colour, as the average of its books. */
+function yearColorOf(colors){
+  const groups = new Map();
+  colors.map(hexRgb).filter(Boolean).forEach(c => {
+    const key = colorName(rgbHex(c));
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  });
+  if(!groups.size || colors.length < 3) return null;
+  const [key, cs] = [...groups.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+  const mean = [0, 1, 2].map(i => avg(cs.map(c => c[i])));
+  /* Spines sorted by hue for the stripe picture. */
+  const sorted = colors.filter(hexRgb).sort((x, y) => hueOf(hexRgb(x)).h - hueOf(hexRgb(y)).h);
+  return { key, hex: rgbHex(mean), share: round1(cs.length / colors.length * 100), count: cs.length, spines: sorted };
+}
+
+/* ---------- What the totals would be in other units ---------- */
+
+/* Hours: [key, hours one takes]. Shelf: [key, centimetres]. Names live in i18n (story.totals.eq.*). */
+const HOUR_THINGS = [['flight', 11], ['lotr', 11.4], ['walk', 90], ['moon', 76], ['harry', 19.7]];
+const CM_THINGS = [['cat', 46], ['guitar', 100], ['door', 200], ['giraffe', 500], ['bus', 1200]];
+
+/** One comparison per unit: the thing that fits a "nice" number of times (between 1.5 and 40 if possible). */
+function pickThing(total, things){
+  if(!total) return null;
+  const opts = things.map(([key, size]) => ({ key, n: total / size })).filter(o => o.n >= 1);
+  if(!opts.length) return null;
+  const nice = opts.filter(o => o.n >= 1.5 && o.n <= 40);
+  const o = (nice.length ? nice : opts).sort((a, b) => Math.abs(Math.log(a.n / 6)) - Math.abs(Math.log(b.n / 6)))[0];
+  return { key: o.key, n: o.n >= 10 ? Math.round(o.n) : round1(o.n) };
+}
+function equivalentsOf(hours, cm){
+  const time = pickThing(hours, HOUR_THINGS), shelf = pickThing(cm, CM_THINGS);
+  return time || shelf ? { time, shelf } : null;
+}
+
+/** TMDB's id for the top genre (stable across languages), for the "year as a book" title. */
+function topGenreIdOf(books, top){
+  if(!top) return null;
+  for(const f of books) for(const g of f.genres || []) if(g.name === top.name && g.id) return g.id;
+  return null;
+}
+
+/* ---------- What kind of viewer you were ---------- */
+
+/**
+ * Each persona scores 1 at the point where it starts being true; the highest wins and the next two
+ * that also hold are mentioned. With nothing distinctive: "eclectic".
+ */
+function personaOf({ books, totals, films, languages, directors, earlier, byScore, mostWatched }){
+  if(books.length < 5) return null;
+  const n = books.length, scoreOf = uid => (byScore.find(x => x.uid === uid) || {}).score || 0;
+  const best = list => list.slice().sort((a, b) => scoreOf(b.uid) - scoreOf(a.uid))[0];
+  const popular = books.filter(f => (f.tmdbVotes || 0) >= 5000 && f.year && f.place.year - f.year <= 3);
+  const nonEn = books.filter(f => f.originalLanguage && f.originalLanguage !== 'en');
+  const discovered = new Set(directors.discovered);
+  const newDir = books.filter(f => (f.directors || []).some(d => discovered.has(d)));
+  const runtimes = books.filter(f => f.runtime);
+  const traits = [
+    { key: 'archaeologist', score: (films.averageAge || 0) / 25, film: films.oldest },
+    { key: 'globetrotter', score: (languages.nonEnglishShare || 0) / 50, film: best(nonEn.map(f => ref(f))) },
+    { key: 'blockbuster', score: popular.length / n / .5, film: best(popular.map(f => ref(f))) },
+    { key: 'rewatcher', score: (totals.rewatches + totals.returning.length) / n / .3, film: mostWatched[0] || totals.returning[0] },
+    { key: 'marathoner', score: runtimes.length >= 3 ? (films.averageRuntime || 0) / 135 : 0, film: films.longest },
+    { key: 'explorer', score: earlier.length ? newDir.length / n / .7 : 0, film: best(newDir.map(f => ref(f))) },
+  ].filter(t => t.film).sort((a, b) => b.score - a.score);
+  const holds = traits.filter(t => t.score >= 1);
+  if(!holds.length) return { key: 'eclectic', film: byScore.slice().sort((a, b) => b.score - a.score)[0] || ref(books[0]), also: [] };
+  return { key: holds[0].key, film: holds[0].film, also: holds.slice(1, 3).map(t => t.key) };
 }

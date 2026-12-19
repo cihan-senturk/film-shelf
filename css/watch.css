@@ -137,6 +137,7 @@
 .rec-row:hover{background:rgba(216,180,106,.06)}
 .rec-row .rt{flex:1}
 .rec-row .rt small{color:#a8977d}
+.rec-row .rt small.rec-multi em{color:var(--gold)}
 .rec-row.added{opacity:.6}
 .recs-intro{margin-top:0}
 .recs-list{display:flex;flex-direction:column;gap:2px}
